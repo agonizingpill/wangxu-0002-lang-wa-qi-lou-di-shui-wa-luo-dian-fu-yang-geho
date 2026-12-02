@@ -59,3 +59,33 @@ class FieldReading(Input):
     measured_from_wall_mm: float = Field(ge=0, le=6000)
     rain_mm_h: float = Field(ge=3, le=180)
     crosswind_m_s: float = Field(ge=-12, le=12)
+
+
+class RetestShiftForm(Input):
+    shift_date: date
+    team: Literal["day", "night"]
+    capacity: int = Field(ge=1, le=50)
+    note: Label | None = None
+
+
+class RetestGroupForm(Input):
+    tile_id: int = Field(gt=0)
+    slope_deg: float = Field(ge=3, le=40)
+    rain_mm_h: float = Field(ge=3, le=180)
+    crosswind_m_s: float = Field(ge=-12, le=12)
+
+
+class RetestPlanForm(Input):
+    span_id: int = Field(gt=0)
+    # 师傅给的待试工况瓦版清单；为空时按瓦版训练范围内的固定网格补全
+    candidates: list[RetestGroupForm] = Field(default_factory=list, max_length=40)
+    plan_limit: int = Field(default=8, ge=1, le=30)
+
+
+class RetestReadingForm(Input):
+    reading_no: int = Field(ge=1, le=1000)
+    landing_mm: float = Field(ge=0, le=2000)
+    measured_on: date
+    tray_file: SourceFile
+    # 交单断线重试时由客户端原样带回，服务端据此去重
+    client_token: Code

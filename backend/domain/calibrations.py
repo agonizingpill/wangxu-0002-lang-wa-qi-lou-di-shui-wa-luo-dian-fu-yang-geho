@@ -4,7 +4,7 @@ from psycopg.types.json import Jsonb
 from core.errors import DomainError
 from core.jobs import enqueue
 from domain.drip_curve import fit_curve
-from domain.rig_book import tile
+from domain.tile_store import tile
 
 FIT = "fit_tile_drip_curve"
 DETAIL = """

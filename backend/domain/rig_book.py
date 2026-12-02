@@ -1,13 +1,8 @@
 """Maintain versioned tile profiles and slot-keyed rain-rig observations."""
-from core.errors import DomainError
+from domain import retest_book
+from domain.tile_store import tile
 
-
-def tile(conn, tile_id, *, lock=False):
-    lock_clause = " FOR UPDATE" if lock else ""
-    row = conn.execute("SELECT * FROM tile_profiles WHERE id=%s" + lock_clause, (tile_id,)).fetchone()
-    if row is None:
-        raise DomainError(404, "Tile profile not found")
-    return row
+__all__ = ["tile", "list_tiles", "add_tile", "add_trial", "tile_readings"]
 
 
 def list_tiles(conn, offset, limit):
@@ -39,7 +34,7 @@ def add_tile(conn, form, *, on_conflict=False):
 def add_trial(conn, tile_id, form, *, on_conflict=False):
     tile(conn, tile_id, lock=True)
     conflict = " ON CONFLICT(tile_id, rig_session, reading_no) DO NOTHING" if on_conflict else ""
-    return conn.execute(
+    row = conn.execute(
         """
         INSERT INTO rain_trials(tile_id, rig_session, tray_file, reading_no, measured_on,
                                 slope_deg, rain_mm_h, crosswind_m_s, landing_mm)
@@ -48,6 +43,10 @@ def add_trial(conn, tile_id, form, *, on_conflict=False):
         """ + conflict + " RETURNING *",
         {"tile_id": tile_id, **form.model_dump()},
     ).fetchone()
+    if row is not None:
+        # 新读数入账即重排未领组；已领组照原单做，不受影响。
+        retest_book.refresh_tile_plans(conn, tile_id)
+    return row
 
 
 def tile_readings(conn, tile_id, limit, offset=0):
